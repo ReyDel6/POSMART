@@ -56,7 +56,7 @@ class AdminCategoryController extends Controller
     {
         $category = Category::findOrFail($id);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:50', 'unique:categories,name,' . $id],
+            'name' => ['required', 'string', 'max:50', 'unique:categories,name,' . $id . ',category_id'],
             'icon' => ['nullable', 'string', 'max:10'],
             'is_active' => ['sometimes', 'boolean'],
         ]);

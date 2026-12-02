@@ -67,7 +67,7 @@ class AdminOrderController extends Controller
 
     public function show(Request $request)
     {
-        $order = Order::with('items.product:id,name,price', 'user:id,name')->find((int) $request->query('id'));
+        $order = Order::with('items.product:product_id,name,price', 'user:user_id,name')->find((int) $request->query('id'));
         if (!$order) {
             return response()->json(['status' => 'error', 'message' => 'Transaksi tidak ditemukan.'], 404);
         }

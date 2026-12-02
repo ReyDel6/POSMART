@@ -100,7 +100,7 @@ class ReviewController extends Controller
         $user = $request->user();
 
         $reviews = Review::where('product_id', $productId)
-            ->with('user:id,name')
+            ->with('user:user_id,name')
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($r) use ($user) {

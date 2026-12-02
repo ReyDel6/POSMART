@@ -191,7 +191,7 @@ class PromotionService
         $items    = [];
         $listTotal = 0;
         foreach ((array) $b->items as $row) {
-            $prod = Product::where('id', (int) ($row['product_id'] ?? 0))->first();
+            $prod = Product::where('product_id', (int) ($row['product_id'] ?? 0))->first();
             if (!$prod) {
                 continue;
             }

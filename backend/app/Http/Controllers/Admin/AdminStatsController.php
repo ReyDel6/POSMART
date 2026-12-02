@@ -59,8 +59,8 @@ class AdminStatsController extends Controller
 
         // 8. Penjualan per Kategori per Hari
         $categorySalesDaily = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
-            ->join('products as p', 'oi.product_id', '=', 'p.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
+            ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->select(
                 DB::raw('DATE(o.created_at) as date'),
                 'p.category',
@@ -74,8 +74,8 @@ class AdminStatsController extends Controller
 
         // 9. Penjualan per Kategori Keseluruhan
         $categorySalesTotal = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
-            ->join('products as p', 'oi.product_id', '=', 'p.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
+            ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->select(
                 'p.category',
                 DB::raw('IFNULL(SUM(oi.total), 0) as total_sales'),

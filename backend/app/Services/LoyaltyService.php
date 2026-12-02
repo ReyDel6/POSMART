@@ -60,7 +60,7 @@ class LoyaltyService
             }
 
             DB::transaction(function () use ($order, $points) {
-                User::where('id', $order->user_id)->increment('points', $points);
+                User::where('user_id', $order->user_id)->increment('points', $points);
 
                 UserPoint::create([
                     'user_id'     => $order->user_id,
@@ -90,13 +90,13 @@ class LoyaltyService
             DB::transaction(function () use ($order) {
                 $redeemed = (int) UserPoint::where('order_id', $order->id)->where('type', 'redeem')->sum('amount');
                 if ($redeemed < 0) {
-                    User::where('id', $order->user_id)->increment('points', -$redeemed);
+                    User::where('user_id', $order->user_id)->increment('points', -$redeemed);
                 }
                 UserPoint::where('order_id', $order->id)->where('type', 'redeem')->delete();
 
                 $earned = (int) UserPoint::where('order_id', $order->id)->where('type', 'earn')->sum('amount');
                 if ($earned > 0) {
-                    User::where('id', $order->user_id)->decrement('points', $earned);
+                    User::where('user_id', $order->user_id)->decrement('points', $earned);
                 }
                 UserPoint::where('order_id', $order->id)->where('type', 'earn')->delete();
             });

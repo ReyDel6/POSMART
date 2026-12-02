@@ -14,8 +14,8 @@ class AdminPromotionController extends Controller
     {
         $promotions = Promotion::orderBy('id', 'desc')->get();
 
-        $productNames = Product::whereIn('id', array_values(array_filter(array_unique($promotions->pluck('product_id')->all()))))
-            ->pluck('name', 'id');
+        $productNames = Product::whereIn('product_id', array_values(array_filter(array_unique($promotions->pluck('product_id')->all()))))
+            ->pluck('name', 'product_id');
 
         $data = $promotions->map(function (Promotion $p) use ($productNames) {
             return [

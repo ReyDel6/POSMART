@@ -103,6 +103,7 @@ Route::get('/admin/analytics.php', [AdminAnalyticsController::class, 'index']);
 // SPK SMART (Sistem Pendukung Keputusan Pengadaan Barang)
 Route::get('/admin/spk-smart.php', [AdminSpkSmartController::class, 'index']);
 Route::post('/admin/spk-smart/weights.php', [AdminSpkSmartController::class, 'updateWeights']);
+Route::post('/admin/products/restock.php', [AdminProductController::class, 'restock']);
 });
 
 // =========================================================================
@@ -113,7 +114,6 @@ Route::middleware(['auth:sanctum', 'manager'])->group(function () {
     Route::get('/admin/products.php', [AdminProductController::class, 'index']);
     Route::post('/admin/products.php', [AdminProductController::class, 'store']);
     Route::put('/admin/products.php', [AdminProductController::class, 'update']);
-    Route::post('/admin/products/restock.php', [AdminProductController::class, 'restock']);
     Route::delete('/admin/products.php', [AdminProductController::class, 'destroy']);
 
     // Upload product image

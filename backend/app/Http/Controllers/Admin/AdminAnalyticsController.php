@@ -85,7 +85,7 @@ class AdminAnalyticsController extends Controller
         )->first();
 
         $items = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
             ->where('o.payment_status', 'paid')
             ->where('o.created_at', '>=', $from);
         if ($to) {
@@ -178,17 +178,17 @@ class AdminAnalyticsController extends Controller
         ];
 
         $sold = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
-            ->join('products as p', 'oi.product_id', '=', 'p.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
+            ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->where('o.payment_status', 'paid')
             ->where('o.created_at', '>=', $since)
             ->select(
-                'p.id',
+                'p.product_id',
                 'p.price',
                 DB::raw('IFNULL(SUM(oi.qty), 0) as qty'),
                 DB::raw('IFNULL(SUM(oi.total), 0) as rev')
             )
-            ->groupBy('p.id', 'p.price')
+            ->groupBy('p.product_id', 'p.price')
             ->get();
 
         $out = [];
@@ -216,7 +216,7 @@ class AdminAnalyticsController extends Controller
     private function restockReport($since, int $days): array
     {
         $rows = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
             ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->where('o.payment_status', 'paid')
             ->where('o.created_at', '>=', $since)
@@ -290,7 +290,7 @@ class AdminAnalyticsController extends Controller
     private function deadStock($since): array
     {
         $productIds = DB::table('order_items')
-            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->join('orders', 'order_items.order_id', '=', 'orders.order_id')
             ->where('orders.payment_status', 'paid')
             ->where('orders.created_at', '>=', $since)
             ->pluck('order_items.product_id')

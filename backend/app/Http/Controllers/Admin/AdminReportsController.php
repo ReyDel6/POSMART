@@ -105,8 +105,8 @@ class AdminReportsController extends Controller
             ->get();
 
         $categorySales = DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
-            ->join('products as p', 'oi.product_id', '=', 'p.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
+            ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->select(
                 'p.category',
                 DB::raw('IFNULL(SUM(oi.total), 0) as total_sales'),
@@ -122,8 +122,8 @@ class AdminReportsController extends Controller
         $previousSince = (clone $since)->subDays($days);
         $previousRevenue = (float) Order::whereBetween('created_at', [$previousSince, $since])->sum('total_price');
         $estimatedProfit = (float) DB::table('order_items as oi')
-            ->join('orders as o', 'oi.order_id', '=', 'o.id')
-            ->join('products as p', 'oi.product_id', '=', 'p.id')
+            ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
+            ->join('products as p', 'oi.product_id', '=', 'p.product_id')
             ->where('o.created_at', '>=', $since)
             ->selectRaw('COALESCE(SUM(oi.total - (oi.qty * p.purchase_price)), 0) as profit')
             ->value('profit');

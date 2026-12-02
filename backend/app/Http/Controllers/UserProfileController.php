@@ -16,7 +16,7 @@ class UserProfileController extends Controller
 
         $this->validate($request, [
             'name'    => 'required|string',
-            'email'   => 'nullable|email|unique:users,email,' . $user->id,
+            'email'   => 'nullable|email|unique:users,email,' . ($user->user_id ?? $user->id) . ',user_id',
             'phone'   => 'nullable|string',
             'address' => 'nullable|string',
         ], [
