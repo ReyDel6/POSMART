@@ -103,6 +103,31 @@ class CashierOrderController extends Controller
         if (!$order) {
             return response()->json(["status" => "error", "message" => "Transaksi tidak ditemukan."], 404);
         }
+        if ($status === "refunded") {
+            if ($order->payment_status === "refunded") {
+                return response()->json(["status" => "success", "message" => "Pesanan sudah diretur."]);
+            }
+            if ($order->payment_status !== "paid") {
+                return response()->json(["status" => "error", "message" => "Hanya pesanan lunas yang dapat diretur."], 422);
+            }
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+                $lockedOrder = Order::whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($lockedOrder->payment_status === "refunded") {
+                    return;
+                }
+                if ($lockedOrder->payment_status !== "paid") {
+                    abort(422, "Hanya pesanan lunas yang dapat diretur.");
+                }
+
+                $lockedOrder->update(["status" => "refunded", "payment_status" => "refunded"]);
+                $lockedOrder->releaseItemsStock();
+                app(\App\Services\LoyaltyService::class)->refundForOrder($lockedOrder);
+            });
+
+            return response()->json(["status" => "success", "message" => "Pesanan berhasil diretur."]);
+        }
+
         if ($status === "paid" && $order->payment_status !== "paid") {
             if ($paymentMethod !== "" && !in_array($paymentMethod, ["cash", "qris", "debit"], true)) {
                 return response()->json(["status" => "error", "message" => "Metode pembayaran tidak valid."], 422);
@@ -124,13 +149,7 @@ class CashierOrderController extends Controller
         if ($status === "cancelled" && $order->payment_status !== "paid") {
             $order->update(["payment_status" => "cancelled"]);
             $order->releaseItemsStock();
-            try {
-                app(\App\Services\LoyaltyService::class)->refundForOrder($order);
-            } catch (\Throwable $e) {
-            }
-            if ($status === "refunded" && $order->payment_status === "paid") {
-                $order->update(["payment_status" => "refunded"]);
-            }
+            app(\App\Services\LoyaltyService::class)->refundForOrder($order);
         }
         return response()->json(["status" => "success", "message" => "Status berhasil diperbarui.", "order" => ["id" => $order->id, "status" => $order->status, "payment_status" => $order->payment_status, "payment_mode" => $order->payment_mode, "payment_method" => $order->payment_method, "paid_at" => $order->paid_at]]);
     }

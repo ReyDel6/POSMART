@@ -20,7 +20,20 @@ class AdminProductController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->all();
+        $data = $request->validate([
+            'barcode'        => 'nullable|string|max:100|unique:products,barcode',
+            'name'           => 'required|string|max:255',
+            'price'          => 'required|integer|min:0|max:2147483647',
+            'purchase_price' => 'nullable|integer|min:0|max:2147483647',
+            'category_id'    => 'nullable|integer|exists:categories,category_id',
+            'category'       => 'nullable|string|max:100',
+            'stock'          => 'required|integer|min:0|max:2147483647',
+            'image'          => 'nullable|string|max:2048',
+            'is_promo'       => 'sometimes|boolean',
+            'promo'          => 'nullable|integer|min:0|max:90',
+            'description'    => 'nullable|string',
+            'gallery'        => 'nullable|array',
+        ]);
 
         $barcode = trim($data['barcode'] ?? '');
         if ($barcode === '') {
@@ -35,6 +48,7 @@ class AdminProductController extends Controller
             'name'           => $data['name'],
             'price'          => $data['price'],
             'purchase_price' => max(0, (int) ($data['purchase_price'] ?? 0)),
+            'purchase_price_is_estimated' => false,
             'category_id'    => $categoryId,
             'category'       => $categoryName,
             'stock'          => $data['stock'],
@@ -53,12 +67,29 @@ class AdminProductController extends Controller
 
     public function update(Request $request)
     {
-        $data = $request->all();
+        $data = $request->validate([
+            'product_id'     => 'required_without:id|integer|exists:products,product_id',
+            'id'             => 'required_without:product_id|integer|exists:products,product_id',
+            'barcode'        => 'required|string|max:100',
+            'name'           => 'required|string|max:255',
+            'price'          => 'required|integer|min:0|max:2147483647',
+            'purchase_price' => 'nullable|integer|min:0|max:2147483647',
+            'purchase_price_is_estimated' => 'sometimes|boolean',
+            'category_id'    => 'nullable|integer|exists:categories,category_id',
+            'category'       => 'nullable|string|max:100',
+            'stock'          => 'required|integer|min:0|max:2147483647',
+            'image'          => 'nullable|string|max:2048',
+            'is_promo'       => 'sometimes|boolean',
+            'promo'          => 'nullable|integer|min:0|max:90',
+            'description'    => 'nullable|string',
+            'gallery'        => 'nullable|array',
+        ]);
         $image = !empty($data['image']) ? $data['image'] : 'default_product.jpeg';
         [$categoryId, $categoryName] = $this->resolveCategory($data);
 
         $productId = $data['product_id'] ?? $data['id'] ?? 0;
-        Product::where('product_id', $productId)->update([
+        $product = Product::findOrFail($productId);
+        $updates = [
             'barcode'        => $data['barcode'],
             'name'           => $data['name'],
             'price'          => $data['price'],
@@ -71,7 +102,13 @@ class AdminProductController extends Controller
             'promo'          => max(0, min(90, (int) ($data['promo'] ?? 0))),
             'description'    => trim((string) ($data['description'] ?? '')),
             'gallery'        => $this->sanitizeGallery($data['gallery'] ?? []),
-        ]);
+        ];
+        if (array_key_exists('purchase_price_is_estimated', $data)) {
+            $updates['purchase_price_is_estimated'] = $data['purchase_price_is_estimated'];
+        } elseif (array_key_exists('purchase_price', $data) && (int) $data['purchase_price'] !== (int) $product->purchase_price) {
+            $updates['purchase_price_is_estimated'] = false;
+        }
+        Product::where('product_id', $productId)->update($updates);
 
         return response()->json([
             'status'  => 'success',

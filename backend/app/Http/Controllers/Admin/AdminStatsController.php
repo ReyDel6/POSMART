@@ -12,11 +12,11 @@ class AdminStatsController extends Controller
 {
     public function index()
     {
-        // 1. Total Penjualan (Revenue)
-        $totalRevenue = (float) Order::sum('total_price');
+        // 1. Total Penjualan (Revenue - Hanya yang LUNAS)
+        $totalRevenue = (float) Order::where('payment_status', 'paid')->sum('total_price');
 
-        // 2. Total Transaksi
-        $totalOrders = Order::count();
+        // 2. Total Transaksi (Lunas)
+        $totalOrders = Order::where('payment_status', 'paid')->count();
 
         // 3. Total Produk
         $totalProducts = Product::count();
@@ -47,20 +47,22 @@ class AdminStatsController extends Controller
                 ];
             });
 
-        // 7. Penjualan Harian (Daily Sales untuk Line Chart)
-        $dailySales = Order::select(
-            DB::raw('DATE(created_at) as date'),
-            DB::raw('IFNULL(SUM(total_price), 0) as total_sales'),
-            DB::raw('COUNT(*) as total_orders')
-        )
+        // 7. Penjualan Harian (Daily Sales untuk Line Chart - Hanya yang LUNAS)
+        $dailySales = Order::where('payment_status', 'paid')
+            ->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('IFNULL(SUM(total_price), 0) as total_sales'),
+                DB::raw('COUNT(*) as total_orders')
+            )
             ->groupBy(DB::raw('DATE(created_at)'))
             ->orderBy('date', 'asc')
             ->get();
 
-        // 8. Penjualan per Kategori per Hari
+        // 8. Penjualan per Kategori per Hari (Hanya yang LUNAS)
         $categorySalesDaily = DB::table('order_items as oi')
             ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
             ->join('products as p', 'oi.product_id', '=', 'p.product_id')
+            ->where('o.payment_status', 'paid')
             ->select(
                 DB::raw('DATE(o.created_at) as date'),
                 'p.category',
@@ -72,10 +74,11 @@ class AdminStatsController extends Controller
             ->orderBy('total_sales', 'desc')
             ->get();
 
-        // 9. Penjualan per Kategori Keseluruhan
+        // 9. Penjualan per Kategori Keseluruhan (Hanya yang LUNAS)
         $categorySalesTotal = DB::table('order_items as oi')
             ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
             ->join('products as p', 'oi.product_id', '=', 'p.product_id')
+            ->where('o.payment_status', 'paid')
             ->select(
                 'p.category',
                 DB::raw('IFNULL(SUM(oi.total), 0) as total_sales'),

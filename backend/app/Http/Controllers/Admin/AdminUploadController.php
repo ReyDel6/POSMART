@@ -3,122 +3,108 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class AdminUploadController extends Controller
 {
     public function store(Request $request)
     {
-        if (!$request->hasFile('image') || !$request->file('image')->isValid()) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Tidak ada file gambar yang diunggah atau terjadi kesalahan upload.',
-            ], 400);
-        }
+        $validated = $request->validate([
+            'image' => 'required|file|mimes:jpg,jpeg,png,webp,gif|max:5120',
+        ]);
 
-        $file = $request->file('image');
-        $allowedTypes = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            'image/gif'  => 'gif',
-        ];
-        $maxSize = 5 * 1024 * 1024; // 5MB
-
-        // MIME diambil dari isi file yang sebenarnya (bukan Content-Type dari client)
-        $mime = strtolower((string) $file->getMimeType());
-        $clientExt = strtolower($file->getClientOriginalExtension());
-
-        if (!isset($allowedTypes[$mime])) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Format file tidak didukung. Harap upload file gambar (JPG, PNG, WEBP, GIF).',
-            ], 400);
-        }
-
-        if (!in_array($clientExt, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Ekstensi file tidak didukung. Harap upload file gambar (JPG, PNG, WEBP, GIF).',
-            ], 400);
-        }
-
-        if ($file->getSize() > $maxSize) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Ukuran file terlalu besar. Maksimal 5MB.',
-            ], 400);
-        }
-
-        // Ekstensi final SELALU diambil dari tabel whitelist MIME, bukan dari nama file client
-        $newFileName = 'product_' . time() . '_' . uniqid() . '.' . $allowedTypes[$mime];
-
-        // Path penyimpanan di public/product frontend (folder induk dari backend Laravel)
-        // Karena gambar disajikan oleh Vite dari C:\POS\public\product
-        $frontendPublic = dirname(base_path()) . '/public';
-        $targetDir = $frontendPublic . '/product';
-        if (!is_dir($targetDir)) {
-            mkdir($targetDir, 0755, true);
-        }
-
-        try {
-            $file->move($targetDir, $newFileName);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Gagal menyimpan file gambar ke server.',
-            ], 500);
-        }
-
-        // Duplikasi ke dist/product jika folder dist ada (untuk lingkungan produksi)
-        $distDir = dirname(base_path()) . '/dist/product';
-        if (is_dir(dirname($distDir))) {
-            if (!is_dir($distDir)) {
-                mkdir($distDir, 0755, true);
-            }
-            copy($targetDir . '/' . $newFileName, $distDir . '/' . $newFileName);
+        $upload = $this->uploadToCloudinary($validated['image'], 'posmart/products');
+        if ($upload instanceof \Illuminate\Http\JsonResponse) {
+            return $upload;
         }
 
         return response()->json([
             'status'     => 'success',
-            'message'    => 'Gambar berhasil diunggah',
-            'image_name' => $newFileName,
-            'image_url'  => '/product/' . $newFileName,
+            'message'    => 'Gambar berhasil diunggah.',
+            'image_name' => $upload['secure_url'],
+            'image_url'  => $upload['secure_url'],
         ]);
     }
 
     public function logo(Request $request)
     {
-        if (!$request->hasFile('logo') || !$request->file('logo')->isValid()) {
-            return response()->json(['status' => 'error', 'message' => 'File logo tidak valid.'], 400);
+        $validated = $request->validate([
+            'logo' => 'required|file|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        $upload = $this->uploadToCloudinary($validated['logo'], 'posmart/store');
+        if ($upload instanceof \Illuminate\Http\JsonResponse) {
+            return $upload;
         }
-        $file = $request->file('logo');
-        $mime = strtolower((string) $file->getMimeType());
-        $extensions = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-        if (!isset($extensions[$mime]) || $file->getSize() > 2 * 1024 * 1024) {
-            return response()->json(['status' => 'error', 'message' => 'Logo harus JPG, PNG, atau WEBP maksimal 2MB.'], 400);
+
+        Setting::updateOrCreate(['key' => 'store_logo'], ['value' => $upload['secure_url']]);
+
+        return response()->json([
+            'status'    => 'success',
+            'image_url' => $upload['secure_url'],
+        ]);
+    }
+
+    private function uploadToCloudinary($file, string $folder): array|\Illuminate\Http\JsonResponse
+    {
+        $cloudName = (string) config('services.cloudinary.cloud_name');
+        $apiKey = (string) config('services.cloudinary.api_key');
+        $apiSecret = (string) config('services.cloudinary.api_secret');
+
+        if ($cloudName === '' || $apiKey === '' || $apiSecret === '') {
+            Log::error('Cloudinary upload is not configured.');
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Penyimpanan gambar belum dikonfigurasi.',
+            ], 503);
         }
-        $name = 'store_logo_' . time() . '_' . uniqid() . '.' . $extensions[$mime];
-        $dir = dirname(base_path()) . '/public/store';
-        if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+        $parameters = [
+            'folder'    => $folder,
+            'public_id' => Str::uuid()->toString(),
+            'timestamp' => time(),
+        ];
+        ksort($parameters);
+        $signature = sha1(collect($parameters)
+            ->map(fn ($value, $key) => $key . '=' . $value)
+            ->implode('&') . $apiSecret);
+
         try {
-            $file->move($dir, $name);
-        } catch (\Throwable $e) {
-            return response()->json(['status' => 'error', 'message' => 'Gagal menyimpan logo.'], 500);
+            $response = Http::timeout(20)
+                ->asMultipart()
+                ->attach('file', $file->getContent(), $file->getClientOriginalName())
+                ->post("https://api.cloudinary.com/v1_1/{$cloudName}/image/upload", [
+                    ...$parameters,
+                    'api_key'   => $apiKey,
+                    'signature' => $signature,
+                ]);
+        } catch (ConnectionException $exception) {
+            Log::error('Cloudinary upload connection failed: ' . $exception->getMessage());
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Tidak dapat terhubung ke penyimpanan gambar.',
+            ], 502);
         }
 
-        // Duplikasi ke dist/store jika folder dist ada (untuk lingkungan produksi)
-        $distDir = dirname(base_path()) . '/dist/store';
-        if (is_dir(dirname($distDir))) {
-            if (!is_dir($distDir)) {
-                mkdir($distDir, 0755, true);
-            }
-            copy($dir . '/' . $name, $distDir . '/' . $name);
+        if (!$response->successful() || empty($response->json('secure_url'))) {
+            Log::error('Cloudinary rejected an image upload.', [
+                'status' => $response->status(),
+                'body'   => $response->json(),
+            ]);
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Penyimpanan gambar menolak unggahan.',
+            ], 502);
         }
 
-        $url = '/store/' . $name;
-        \App\Models\Setting::updateOrCreate(['key' => 'store_logo'], ['value' => $url]);
-        return response()->json(['status' => 'success', 'image_url' => $url]);
+        return $response->json();
     }
 }

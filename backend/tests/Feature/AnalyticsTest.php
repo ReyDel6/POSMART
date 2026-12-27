@@ -63,7 +63,7 @@ class AnalyticsTest extends TestCase
         ]);
 
         if ($createdAt !== null) {
-            DB::table('orders')->where('id', $order->id)->update(['created_at' => $createdAt]);
+            DB::table('orders')->where('order_id', $order->id)->update(['created_at' => $createdAt]);
         }
 
         return $order;
@@ -240,5 +240,50 @@ class AnalyticsTest extends TestCase
         $this->assertEquals(10000, $cheap['revenue']);
         $this->assertEquals(2, $cheap['items_sold']);
         $this->assertEquals(120000, $rich['revenue']);
+    }
+
+    public function testAdminRevenueAndReportsExcludeUnpaidOrders(): void
+    {
+        $this->login();
+        $product = $this->product(['price' => 8000]);
+        $this->paidOrder($product, 1);
+
+        $user = User::create([
+            'name' => 'Pending User',
+            'email' => 'pending-' . random_int(10000, 99999) . '@example.test',
+            'password' => bcrypt('password'),
+        ]);
+        $pending = Order::create([
+            'user_id' => $user->id,
+            'customer_name' => 'Pending',
+            'phone' => '628111',
+            'address' => 'Jl Uji',
+            'courier' => 'regular',
+            'payment_mode' => 'online',
+            'payment_status' => 'pending',
+            'total_price' => 500000,
+            'shipping_fee' => 0,
+            'discount' => 0,
+            'points_used' => 0,
+            'points_discount' => 0,
+            'status' => 'pending',
+        ]);
+        OrderItem::create([
+            'order_id' => $pending->id,
+            'product_id' => $product->id,
+            'name' => $product->name,
+            'qty' => 10,
+            'price' => 8000,
+            'total' => 80000,
+        ]);
+
+        $stats = $this->getJson('/admin/stats.php')->assertOk()->json('data.summary');
+        $report = $this->getJson('/admin/reports.php?days=30')->assertOk()->json('data');
+
+        $this->assertEquals(8000, $stats['total_revenue']);
+        $this->assertEquals(1, $stats['total_orders']);
+        $this->assertEquals(8000, $report['summary']['total_revenue']);
+        $this->assertEquals(1, $report['summary']['total_orders']);
+        $this->assertEquals(8000, collect($report['category_sales'])->sum('total_sales'));
     }
 }

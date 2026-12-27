@@ -120,8 +120,8 @@ class AuthController extends Controller
             'code.required' => 'Authorization code dari Google tidak ditemukan.',
         ]);
 
-        $clientId     = $request->input('client_id', config('services.google.client_id'));
-        $clientSecret = $request->input('client_secret', config('services.google.client_secret'));
+        $clientId     = config('services.google.client_id');
+        $clientSecret = config('services.google.client_secret');
         $redirectUri  = 'postmessage';
 
         // Tahap 1: Tukar code dengan access token
@@ -219,6 +219,16 @@ class AuthController extends Controller
                 'email' => $user->email,
                 'role'  => $user->role,
             ],
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        $request->user()?->currentAccessToken()?->delete();
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Berhasil keluar.',
         ]);
     }
 }

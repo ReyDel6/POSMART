@@ -1,12 +1,12 @@
 //File: components/ProductCard.jsx
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingBag, Star, X, ZoomIn } from "lucide-react";
 import { useCartContext } from "../context/CartContext";
 import useDialog from "../hooks/useDialog";
 import api, { getAuthToken } from "../utils/api";
 
-export default function ProductCard({ product, storeSettings }) {
+export default function ProductCard({ product }) {
   const { handleAddToCart } = useCartContext();
   const [zoomOpen, setZoomOpen] = useState(false);
   const [reviewsOpen, setReviewsOpen] = useState(false);

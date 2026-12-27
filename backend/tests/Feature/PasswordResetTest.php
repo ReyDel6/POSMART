@@ -13,6 +13,7 @@ class PasswordResetTest extends TestCase
 
     public function test_forgot_and_reset_password_flow(): void
     {
+        config(['app.debug' => true]);
         $user = User::create([
             'name'    => 'Rian',
             'email'   => 'rian@t.dev',
@@ -62,5 +63,20 @@ class PasswordResetTest extends TestCase
             'token'    => 'salah-token',
             'password' => 'baruBanget1',
         ])->assertStatus(422);
+    }
+
+    public function test_forgot_password_does_not_expose_token_when_debug_is_disabled(): void
+    {
+        config(['app.debug' => false]);
+        User::create([
+            'name'     => 'Rudi',
+            'email'    => 'rudi@t.dev',
+            'password' => 'password',
+            'role'     => 'user',
+        ]);
+
+        $this->postJson('/user/forgot-password.php', ['email' => 'rudi@t.dev'])
+            ->assertOk()
+            ->assertJsonMissingPath('token');
     }
 }

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import Header from '../components/Header';
-import api, { clearAuthStorage, getAuthToken } from '../utils/api';
+import api, { getAuthToken, revokeAuthToken } from '../utils/api';
 
 export default function ProfilePage() {
     const [profile, setProfile] = useState(() => {
@@ -79,7 +79,7 @@ export default function ProfilePage() {
             } else {
                 setFormErr(res.data?.message || 'Gagal memperbarui profil.');
             }
-        } catch (err) {
+        } catch {
             setFormErr('Terjadi kesalahan. Coba lagi.');
         } finally {
             setSaving(false);
@@ -137,8 +137,8 @@ export default function ProfilePage() {
         return () => { active = false; };
     }, [profile]);
 
-    const handleLogout = () => {
-        clearAuthStorage();
+    const handleLogout = async () => {
+        await revokeAuthToken();
         window.location.href = '/';
     };
 

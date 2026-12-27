@@ -94,7 +94,7 @@ class AdminReportsController extends Controller
         $days  = max(1, min(365, (int) $request->input('days', 30)));
         $since = now()->subDays($days)->startOfDay();
 
-        $dailySales = Order::select(
+        $dailySales = Order::where('payment_status', 'paid')->select(
             DB::raw('DATE(created_at) as date'),
             DB::raw('IFNULL(SUM(total_price), 0) as total_sales'),
             DB::raw('COUNT(*) as total_orders')
@@ -113,21 +113,24 @@ class AdminReportsController extends Controller
                 DB::raw('IFNULL(SUM(oi.qty), 0) as total_qty')
             )
             ->where('o.created_at', '>=', $since)
+            ->where('o.payment_status', 'paid')
             ->groupBy('p.category')
             ->orderBy('total_sales', 'desc')
             ->get();
 
-        $totalRevenue   = (float) Order::where('created_at', '>=', $since)->sum('total_price');
-        $totalOrders    = Order::where('created_at', '>=', $since)->count();
+        $totalRevenue   = (float) Order::where('payment_status', 'paid')->where('created_at', '>=', $since)->sum('total_price');
+        $totalOrders    = Order::where('payment_status', 'paid')->where('created_at', '>=', $since)->count();
         $previousSince = (clone $since)->subDays($days);
-        $previousRevenue = (float) Order::whereBetween('created_at', [$previousSince, $since])->sum('total_price');
+        $previousRevenue = (float) Order::where('payment_status', 'paid')
+            ->whereBetween('created_at', [$previousSince, $since])->sum('total_price');
         $estimatedProfit = (float) DB::table('order_items as oi')
             ->join('orders as o', 'oi.order_id', '=', 'o.order_id')
             ->join('products as p', 'oi.product_id', '=', 'p.product_id')
+            ->where('o.payment_status', 'paid')
             ->where('o.created_at', '>=', $since)
             ->selectRaw('COALESCE(SUM(oi.total - (oi.qty * p.purchase_price)), 0) as profit')
             ->value('profit');
-        $paymentSales = Order::where('created_at', '>=', $since)
+        $paymentSales = Order::where('payment_status', 'paid')->where('created_at', '>=', $since)
             ->selectRaw("CASE WHEN payment_mode = 'cash' OR payment_mode IS NULL THEN 'Tunai' ELSE 'Cashless' END as method")
             ->selectRaw('COUNT(*) as orders, COALESCE(SUM(total_price), 0) as total_sales')
             ->groupBy('method')->get()->map(fn ($row) => [

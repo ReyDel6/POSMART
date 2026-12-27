@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
-import { Store, LayoutDashboard, Package, ShoppingBag, LogOut, UserCheck, Menu, X, Tags, BarChart3, Users, Settings, ChevronDown, ChevronRight, Truck, Percent, Radar, Plus, Monitor, Sparkles } from 'lucide-react';
+import { Store, LayoutDashboard, Package, ShoppingBag, LogOut, UserCheck, Menu, X, Tags, BarChart3, Users, Settings, ChevronDown, ChevronRight, Truck, Percent, Radar, Monitor, Sparkles } from 'lucide-react';
+import { revokeAuthToken } from '../../utils/api';
 
 export default function AdminLayout() {
     const navigate = useNavigate();
@@ -24,9 +25,8 @@ export default function AdminLayout() {
 
     const isOwner = user.role === 'owner';
 
-    const handleLogout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user_profile');
+    const handleLogout = async () => {
+        await revokeAuthToken();
         navigate('/login');
     };
 

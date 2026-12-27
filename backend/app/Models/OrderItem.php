@@ -13,6 +13,7 @@ class OrderItem extends Model
         'product_id',
         'qty',
         'price',
+        'list_price',
         'total',
     ];
 
@@ -20,6 +21,7 @@ class OrderItem extends Model
     {
         return [
             'price' => 'float',
+            'list_price' => 'float',
             'total' => 'float',
         ];
     }

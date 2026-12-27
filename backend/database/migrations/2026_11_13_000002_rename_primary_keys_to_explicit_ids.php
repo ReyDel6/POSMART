@@ -11,15 +11,12 @@ return new class extends Migration
     {
         // 1. categories: id -> category_id
         if (Schema::hasColumn('categories', 'id') && !Schema::hasColumn('categories', 'category_id')) {
-            $hasFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'products')
-                ->where('CONSTRAINT_NAME', 'products_category_id_foreign')
-                ->exists();
+            $hasFk = collect(Schema::getForeignKeys('products'))
+                ->contains(fn ($foreignKey) => in_array('category_id', $foreignKey['columns'], true));
 
             if ($hasFk) {
                 Schema::table('products', function (Blueprint $table) {
-                    $table->dropForeign('products_category_id_foreign');
+                    $table->dropForeign(['category_id']);
                 });
             }
 
@@ -35,15 +32,12 @@ return new class extends Migration
 
         // 2. products: id -> product_id
         if (Schema::hasColumn('products', 'id') && !Schema::hasColumn('products', 'product_id')) {
-            $hasFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'order_items')
-                ->where('CONSTRAINT_NAME', 'order_items_product_id_foreign')
-                ->exists();
+            $hasFk = collect(Schema::getForeignKeys('order_items'))
+                ->contains(fn ($foreignKey) => in_array('product_id', $foreignKey['columns'], true));
 
             if ($hasFk) {
                 Schema::table('order_items', function (Blueprint $table) {
-                    $table->dropForeign('order_items_product_id_foreign');
+                    $table->dropForeign(['product_id']);
                 });
             }
 
@@ -59,20 +53,12 @@ return new class extends Migration
 
         // 3. orders: id -> order_id
         if (Schema::hasColumn('orders', 'id') && !Schema::hasColumn('orders', 'order_id')) {
-            $hasFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'order_items')
-                ->whereIn('CONSTRAINT_NAME', ['order_items_ibfk_1', 'order_items_order_id_foreign'])
-                ->exists();
+            $hasFk = collect(Schema::getForeignKeys('order_items'))
+                ->contains(fn ($foreignKey) => in_array('order_id', $foreignKey['columns'], true));
 
             if ($hasFk) {
                 Schema::table('order_items', function (Blueprint $table) {
-                    try {
-                        $table->dropForeign('order_items_ibfk_1');
-                    } catch (\Throwable $e) {}
-                    try {
-                        $table->dropForeign('order_items_order_id_foreign');
-                    } catch (\Throwable $e) {}
+                    $table->dropForeign(['order_id']);
                 });
             }
 
@@ -88,27 +74,22 @@ return new class extends Migration
 
         // 4. users: id -> user_id
         if (Schema::hasColumn('users', 'id') && !Schema::hasColumn('users', 'user_id')) {
-            $hasOrderFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'orders')
-                ->where('CONSTRAINT_NAME', 'orders_user_id_foreign')
-                ->exists();
+            $hasOrderFk = collect(Schema::getForeignKeys('orders'))
+                ->contains(fn ($foreignKey) => in_array('user_id', $foreignKey['columns'], true));
 
             if ($hasOrderFk) {
                 Schema::table('orders', function (Blueprint $table) {
-                    $table->dropForeign('orders_user_id_foreign');
+                    $table->dropForeign(['user_id']);
                 });
             }
 
-            $hasPointsFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'user_points_ledger')
-                ->where('CONSTRAINT_NAME', 'user_points_ledger_user_id_foreign')
-                ->exists();
+            $hasPointsFk = Schema::hasTable('user_points_ledger')
+                && collect(Schema::getForeignKeys('user_points_ledger'))
+                    ->contains(fn ($foreignKey) => in_array('user_id', $foreignKey['columns'], true));
 
             if ($hasPointsFk) {
                 Schema::table('user_points_ledger', function (Blueprint $table) {
-                    $table->dropForeign('user_points_ledger_user_id_foreign');
+                    $table->dropForeign(['user_id']);
                 });
             }
 

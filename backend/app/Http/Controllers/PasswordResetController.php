@@ -51,12 +51,17 @@ class PasswordResetController extends Controller
         // Kirim e-Mail berisi link reset (with log-mailer saat demo, SMTP saat produksi).
         app(\App\Services\StoreNotifier::class)->sendResetLink($email, $token);
 
-        // Mode demo: token tetap dikembalikan agar halaman reset bisa langsung digunakan.
-        return response()->json([
+        // Token hanya dikembalikan saat mode debug untuk pengujian lokal.
+        $responseData = [
             'status'  => 'success',
             'message' => 'Link reset password telah dikirim ke e-Mail Anda.',
-            'token'   => $token,
-        ]);
+        ];
+
+        if (config('app.debug')) {
+            $responseData['token'] = $token;
+        }
+
+        return response()->json($responseData);
     }
 
     public function reset(Request $request)

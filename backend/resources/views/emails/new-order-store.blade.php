@@ -1,7 +1,7 @@
 @extends('emails.layout')
 
 @section('content')
-    <p>Ada pesanan baruu masuk: <strong>#{{ $order->id }}</strong></p>
+    <p>Ada pesanan baru masuk: <strong>#{{ $order->id }}</strong></p>
 
     <table role="presentation" width="100%" style="border-collapse:collapse;margin-top:8px;font-size:13px;">
         <tr><td style="padding:4px 0;color:#475569;width:140px;">Pelanggan</td><td style="padding:4px 0;"><strong>{{ $order->customer_name }}</strong></td></tr>

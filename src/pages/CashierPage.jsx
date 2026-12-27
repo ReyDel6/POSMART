@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCcw, CheckCircle2, Clock, Truck, Ban, ShoppingBag, LogOut, MessageCircle, ChevronDown, Printer, MapPin, MoreVertical, Monitor } from "lucide-react";
-import api from "../utils/api";
+import { RefreshCcw, CheckCircle2, Clock, Truck, Ban, LogOut, MessageCircle, ChevronDown, Printer, MapPin, MoreVertical, Monitor } from "lucide-react";
+import api, { revokeAuthToken } from "../utils/api";
 
 const STATUS_LABELS = {
     pending: "Menunggu",
@@ -10,13 +10,6 @@ const STATUS_LABELS = {
     completed: "Selesai",
     cancelled: "Dibatalkan",
     refunded: "Diretur",
-};
-
-const PAYMENT_LABELS = {
-    pending: "Belum Bayar",
-    paid: "Lunas",
-    cancelled: "Dibatalkan",
-    refunded: "Dikembalikan",
 };
 
 export default function CashierPage() {
@@ -88,11 +81,11 @@ export default function CashierPage() {
         } finally {
             if (!silent) setLoading(false);
         }
-    }, [tab]);
+    }, [tab, historyFrom, historySearch, historyTo, orderFrom, orderSearch, orderTo]);
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get("demo") === "1") {
+        if (import.meta.env.DEV && urlParams.get("demo") === "1") {
             setUser({ name: "Kasir POSMart", role: "cashier" });
             setOrders([
                 {
@@ -196,9 +189,8 @@ export default function CashierPage() {
         }
     };
 
-    const handleLogout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user_profile");
+    const handleLogout = async () => {
+        await revokeAuthToken();
         navigate("/login");
     };
 

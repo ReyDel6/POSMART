@@ -32,7 +32,7 @@ export default function AdminProductsPage() {
 
     const fetchProducts = useCallback(async () => {
         try {
-            const isDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+            const isDemo = import.meta.env.DEV && new URLSearchParams(window.location.search).get("demo") === "1";
             const endpoint = isDemo ? '/get.product.php?per_page=100' : '/admin/products.php';
             const response = await api.get(endpoint);
             if (response.data && response.data.status === 'success') {

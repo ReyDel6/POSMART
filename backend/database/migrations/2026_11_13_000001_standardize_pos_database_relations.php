@@ -38,12 +38,8 @@ return new class extends Migration
 
         // 2. Hubungkan orders.user_id ke users.id secara relasional (Foreign Key)
         if (Schema::hasTable('orders') && Schema::hasTable('users')) {
-            $hasUserFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'orders')
-                ->where('COLUMN_NAME', 'user_id')
-                ->whereNotNull('REFERENCED_TABLE_NAME')
-                ->exists();
+            $hasUserFk = collect(Schema::getForeignKeys('orders'))
+                ->contains(fn ($foreignKey) => in_array('user_id', $foreignKey['columns'], true));
 
             if (!$hasUserFk) {
                 Schema::table('orders', function (Blueprint $table) {
@@ -57,12 +53,8 @@ return new class extends Migration
 
         // 3. Hubungkan order_items.product_id ke products.id secara relasional (Foreign Key)
         if (Schema::hasTable('order_items') && Schema::hasTable('products')) {
-            $hasProductFk = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'order_items')
-                ->where('COLUMN_NAME', 'product_id')
-                ->whereNotNull('REFERENCED_TABLE_NAME')
-                ->exists();
+            $hasProductFk = collect(Schema::getForeignKeys('order_items'))
+                ->contains(fn ($foreignKey) => in_array('product_id', $foreignKey['columns'], true));
 
             if (!$hasProductFk) {
                 Schema::table('order_items', function (Blueprint $table) {

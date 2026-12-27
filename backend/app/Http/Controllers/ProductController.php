@@ -205,7 +205,9 @@ class ProductController extends Controller
             'stock'         => (int) $p->stock,
             'is_promo'      => (bool) $p->is_promo,
             'promo'         => (int) $p->promo,
-            'image'         => '/product/' . $p->image,
+            'image'         => str_starts_with((string) $p->image, 'http') || str_starts_with((string) $p->image, '/')
+                ? $p->image
+                : '/product/' . $p->image,
             'reviews_count' => (int) $p->reviews_count,
             'weight'        => $p->weight ? (int) $p->weight : null,
             'deal'          => $deal ? [

@@ -61,6 +61,8 @@ Route::post('/midtrans/webhook.php', [MidtransWebhookController::class, 'handle'
 // AUTHENTICATED ROUTES (Sanctum token)
 // =========================================================================
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/user/logout.php', [AuthController::class, 'logout']);
+
     // Checkout / Create Order
     Route::post('/cart/create_order.php', [OrderController::class, 'create']);
 

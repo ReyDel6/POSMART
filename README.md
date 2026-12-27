@@ -89,6 +89,7 @@ Semua endpoint dipanggil via `/api` (diawali di frontend, di-strip proxy):
 | GET | `/get.product.php?categories=1` | Publik | Daftar kategori |
 | POST | `/user/register.php` | Publik | Register |
 | POST | `/user/login.php` | Publik | Login (Sanctum token) |
+| POST | `/user/logout.php` | Sanctum | Cabut token sesi |
 | POST | `/user/googleauth.php` | Publik | Login Google OAuth |
 | POST | `/cart/create_order.php` | Sanctum | Checkout (transaksi stok) |
 | POST | `/cart/midtrans_snap.php` | Sanctum | Buat transaksi pembayaran Snap |
@@ -129,3 +130,24 @@ publik yang bisa diakses server Midtrans.
 > Untuk uji coba lokal tanpa internet publik (webhook tidak bisa menjangkau
 > localhost), pakai `midtrans_check_status` dari frontend — sudah otomatis jalan.
 > Kolom pembayaran terlihat di halaman admin (Daftar Transaksi).
+
+## 🖼️ Penyimpanan Gambar di Vercel
+
+Upload produk dan logo menggunakan Cloudinary, bukan filesystem lokal yang
+bersifat sementara. Isi `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, dan
+`CLOUDINARY_API_SECRET` pada environment backend/Vercel. Kredensial API secret
+hanya digunakan server dan tidak boleh dimasukkan ke variabel `VITE_*`.
+
+## 📊 Estimasi Harga Beli
+
+Harga beli produk yang masih nol dapat dipratinjau dan diisi dengan estimasi 80%
+harga jual. Perintah ini **tidak mengubah data** kecuali opsi `--apply`
+disertakan:
+
+```bash
+php artisan products:estimate-purchase-prices
+php artisan products:estimate-purchase-prices --apply
+```
+
+Nilainya ditandai sebagai estimasi dan bukan biaya aktual; perbarui dengan
+harga beli sebenarnya sebelum mengandalkan laporan laba.

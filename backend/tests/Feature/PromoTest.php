@@ -101,7 +101,7 @@ class PromoTest extends TestCase
             'items'         => [['id' => $product->id, 'qty' => 3]],
         ])->assertStatus(201);
 
-        $order2 = Order::orderBy('id', 'desc')->first();
+        $order2 = Order::orderBy('order_id', 'desc')->first();
         $this->assertSame(25500, (int) $order2->total_price);
         $this->assertSame(4500, (int) $order2->discount);
         $this->assertSame(8500, (int) $order2->items()->first()->price);
@@ -147,7 +147,7 @@ class PromoTest extends TestCase
             'items'         => [['id' => $product->id, 'qty' => 5]],
         ])->assertStatus(201);
 
-        $order2 = Order::orderBy('id', 'desc')->first();
+        $order2 = Order::orderBy('order_id', 'desc')->first();
         $this->assertSame(24000, (int) $order2->total_price);
         $this->assertSame(6000, (int) $order2->discount);
     }

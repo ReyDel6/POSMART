@@ -1,5 +1,5 @@
 // File: src/pages/OrderSuccess.jsx
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle, Clock, Download, Printer, RefreshCcw, ShoppingBag, MapPin, Truck, ExternalLink } from 'lucide-react';
 import api from '../utils/api';
@@ -45,7 +45,7 @@ export default function OrderSuccess() {
     // Apakah pesanan ini walk-in (bayar di kasir)?
     const isWalkIn = orderSummary?.courier === 'walkin' || orderSummary?.payment_mode === 'cash';
 
-    const checkPayment = async () => {
+    const checkPayment = useCallback(async () => {
         const idToCheck = orderId || orderSummary?.order_id;
         if (!idToCheck) return;
         setCheckingStatus(true);
@@ -64,7 +64,7 @@ export default function OrderSuccess() {
         } finally {
             setCheckingStatus(false);
         }
-    };
+    }, [orderId, orderSummary]);
 
     // Buka Midtrans Snap popup untuk menyelesaikan pembayaran
     const handleFinishPayment = async () => {
@@ -109,7 +109,7 @@ export default function OrderSuccess() {
         }
     };
 
-    useEffect(() => { checkPayment(); }, [orderId]);
+    useEffect(() => { checkPayment(); }, [checkPayment]);
 
     useEffect(() => {
         if (handleClearCart) handleClearCart();

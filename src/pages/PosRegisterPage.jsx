@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
   Search, Barcode, ShoppingCart, Trash2, Plus, Minus, CreditCard, 
@@ -24,7 +24,7 @@ const playBeep = () => {
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.08);
     osc.start();
     osc.stop(ctx.currentTime + 0.08);
-  } catch (e) {
+  } catch {
     // ignore
   }
 };
@@ -46,7 +46,7 @@ const playCashChime = () => {
       osc.start(ctx.currentTime + idx * 0.08);
       osc.stop(ctx.currentTime + idx * 0.08 + 0.22);
     });
-  } catch (e) {
+  } catch {
     // ignore
   }
 };
@@ -140,7 +140,7 @@ export default function PosRegisterPage() {
   // 2. Auth verification & Demo Population
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("demo") === "1") {
+    if (import.meta.env.DEV && urlParams.get("demo") === "1") {
       setUser({ name: "Administrator", role: "admin" });
       if (cart.length === 0) {
         setCart([
@@ -177,13 +177,13 @@ export default function PosRegisterPage() {
     } else {
       navigate("/login");
     }
-  }, [navigate]);
+  }, [navigate, cart.length, currentShift]);
 
   // 3. Persist active cart & held carts
   useEffect(() => {
     try {
       localStorage.setItem("pos_active_cart", JSON.stringify(cart));
-    } catch (e) {
+    } catch {
       // ignore
     }
   }, [cart]);
@@ -191,7 +191,7 @@ export default function PosRegisterPage() {
   useEffect(() => {
     try {
       localStorage.setItem("pos_held_carts", JSON.stringify(heldCarts));
-    } catch (e) {
+    } catch {
       // ignore
     }
   }, [heldCarts]);
@@ -228,7 +228,7 @@ export default function PosRegisterPage() {
   }, [fetchProducts]);
 
   // Calculations
-  const validCart = Array.isArray(cart) ? cart : [];
+  const validCart = useMemo(() => Array.isArray(cart) ? cart : [], [cart]);
   const subtotal = validCart.reduce((sum, item) => sum + (Number(item?.price) || 0) * (Number(item?.qty) || 1), 0);
   const discountVal = Math.min(subtotal, Math.max(0, Number(discountAmount) || 0));
   const taxVal = Math.round(((subtotal - discountVal) * Math.max(0, Number(taxPercent) || 0)) / 100);
@@ -330,7 +330,7 @@ export default function PosRegisterPage() {
   };
 
   // Cart Hold & Recall
-  const handleHoldCart = () => {
+  const handleHoldCart = useCallback(() => {
     if (validCart.length === 0) return;
     const name = prompt("Beri catatan / nama pelanggan untuk hold keranjang ini:", `Pelanggan #${heldCarts.length + 1}`) || "Pelanggan";
     const held = {
@@ -349,7 +349,7 @@ export default function PosRegisterPage() {
     setDiscountAmount(0);
     setTaxPercent(0);
     alert(`Keranjang pesanan [${name}] berhasil di-Hold.`);
-  };
+  }, [discountAmount, grandTotal, heldCarts.length, subtotal, taxPercent, validCart]);
 
   const handleRestoreHeldCart = (heldItem) => {
     if (!heldItem) return;
@@ -372,11 +372,11 @@ export default function PosRegisterPage() {
   };
 
   // Open Payment Modal
-  const openPaymentModal = () => {
+  const openPaymentModal = useCallback(() => {
     if (validCart.length === 0) return;
     setCashReceived(String(grandTotal)); // default uang pas
     setShowPaymentModal(true);
-  };
+  }, [grandTotal, validCart.length]);
 
   // 5. Hotkeys Listener (F2, F4, F8, Escape)
   useEffect(() => {
@@ -411,7 +411,7 @@ export default function PosRegisterPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [validCart, heldCarts, showPaymentModal]);
+  }, [validCart, heldCarts, showPaymentModal, handleHoldCart, openPaymentModal]);
 
   // Checkout Walk-in Order via API
   const handleCompleteTransaction = async (e) => {
@@ -458,7 +458,7 @@ export default function PosRegisterPage() {
           setCurrentShift(updatedShift);
           try {
             localStorage.setItem("pos_current_shift", JSON.stringify(updatedShift));
-          } catch (err) {
+          } catch {
             // ignore
           }
         }
@@ -524,7 +524,7 @@ export default function PosRegisterPage() {
     setCurrentShift(newShift);
     try {
       localStorage.setItem("pos_current_shift", JSON.stringify(newShift));
-    } catch (e) {
+    } catch {
       // ignore
     }
     setShowShiftModal(false);

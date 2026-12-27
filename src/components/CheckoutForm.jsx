@@ -250,7 +250,7 @@ export default function CheckoutForm() {
     // =============================================================
     const proceedLegacyFor = (orderId) => {
         const PHONE_NUMBER = storeSettings.whatsapp || whatsappPhone();
-        let textMessage = `*PESANAN BARU - ${storeName.toUpperCase()}*\n\n`;
+        let textMessage = `*PESANAN BARU - ${storeName.toUpperCase()}*\nOrder #${orderId}\n\n`;
         textMessage += `*Data Pengiriman:*\n`;
         textMessage += `Nama: ${formData.fullName}\n`;
         textMessage += `WA: ${whatsappPhone()}\n`;
@@ -295,13 +295,13 @@ export default function CheckoutForm() {
     }, []);
 
     useEffect(() => {
-        if (!qrisData?.qr_string) { setQrImage(null); return; }
+        if (!qrisData?.qr_string) return;
         let active = true;
         QRCode.toDataURL(qrisData.qr_string, { errorCorrectionLevel: 'M', margin: 1, width: 280 })
             .then(url => { if (active) setQrImage(url); })
             .catch(() => { if (active) setQrImage(null); });
         return () => { active = false; };
-    }, [qrisData]);
+    }, [qrisData?.qr_string]);
 
     const stopPolling = () => {
         if (pollingRef.current) {
@@ -319,8 +319,8 @@ export default function CheckoutForm() {
                 finishCheckoutFor(orderId);
                 return true;
             }
-        } catch (err) {
-            if (err.response?.status !== 401) { /* lanjut polling */ }
+        } catch {
+            // Status pembayaran dapat belum tersedia selama polling.
         }
         return false;
     };
@@ -488,6 +488,26 @@ export default function CheckoutForm() {
                     // Pembayaran Online via Midtrans Snap
                     // =============================================================
                     try {
+                        if (paymentGroup === 'qris') {
+                            try {
+                                const qrisRes = await api.post('/cart/midtrans_charge.php', {
+                                    order_id: orderId,
+                                    group: 'qris',
+                                });
+                                if (qrisRes.data?.status === 'success' && qrisRes.data.qr_string) {
+                                    setQrImage(null);
+                                    setQrisData(qrisRes.data);
+                                    setQrisBusy(true);
+                                    startQrisPolling(orderId);
+                                    setLoading(false);
+                                    return;
+                                }
+                                console.warn('[Midtrans QRIS]', qrisRes.data?.message || 'QRIS tidak tersedia.');
+                            } catch (qrisErr) {
+                                console.warn('[Midtrans QRIS]', qrisErr.response?.data?.message || qrisErr.message);
+                            }
+                        }
+
                         const snapRes = await api.post('/cart/midtrans_snap.php', { order_id: orderId, group: paymentGroup });
 
                         if (!snapRes.data || snapRes.data.status !== 'success') {
@@ -574,6 +594,7 @@ export default function CheckoutForm() {
             return (
                 <QrisPaymentModal
                     qrisData={qrisData}
+                    qrImage={qrImage || qrisData?.qr_image || qrisData?.qr_url}
                     qrisBusy={qrisBusy}
                     onCheckNow={async () => {
                         setQrisBusy(true);
@@ -905,8 +926,9 @@ export default function CheckoutForm() {
     );
 }
 
-function QrisPaymentModal({ qrisData, qrisBusy, onCheckNow, onDone, onClose }) {
+function QrisPaymentModal({ qrisData, qrImage, qrisBusy, onCheckNow, onDone, onClose }) {
     const total = Number(qrisData?.total_price) || 0;
+    const finalQrImage = qrImage || qrisData?.qr_image || qrisData?.qr_url || qrisData?.qr_code;
 
     return (
         <div className="fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -928,8 +950,8 @@ function QrisPaymentModal({ qrisData, qrisBusy, onCheckNow, onDone, onClose }) {
                     <p className="text-xs text-slate-400 mt-1 mb-4">Scan QR di bawah dengan aplikasi apa pun yang mendukung QRIS (GoPay, ShopeePay, OVO, DANA, m-Banking).</p>
 
                     <div className="bg-white border-2 border-emerald-100 rounded-2xl p-3 shadow-inner">
-                        {qrImage ? (
-                            <img src={qrImage} alt="QR Code pembayaran" className="w-56 h-56" />
+                        {finalQrImage ? (
+                            <img src={finalQrImage} alt="QR Code pembayaran" className="w-56 h-56" />
                         ) : (
                             <div className="w-56 h-56 flex items-center justify-center text-slate-300">
                                 <Loader2 className="w-8 h-8 animate-spin" />

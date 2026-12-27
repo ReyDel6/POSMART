@@ -18,7 +18,7 @@ class PaymentMethods
     {
         $map = [
             'qris'     => ['qris', 'gopay', 'shopeepay'],
-            'ewallet'  => ['gopay', 'shopeepay'],
+            'ewallet'  => ['gopay', 'shopeepay', 'ovo', 'dana'],
             'transfer' => ['bank_transfer', 'echannel', 'bca_va', 'bni_va', 'bri_va', 'permata_va', 'other_va'],
             'snap'     => null,
         ];

@@ -4,7 +4,7 @@ import { getAuthToken } from '../utils/api';
 
 export default function AdminProtectedRoute({ children }) {
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("demo") === "1") {
+    if (import.meta.env.DEV && urlParams.get("demo") === "1") {
         return children;
     }
 

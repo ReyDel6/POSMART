@@ -16,11 +16,8 @@ import {
     Sparkles,
     Info,
     ArrowUpRight,
-    ShoppingBag,
-    Calendar,
     Download,
     X,
-    Filter,
 } from 'lucide-react';
 import api from '../../utils/api';
 

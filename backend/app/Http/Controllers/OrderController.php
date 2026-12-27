@@ -90,6 +90,8 @@ class OrderController extends Controller
                 $grandTotal    = 0;
                 $discountTotal = 0;
                 $promoService  = app(PromotionService::class);
+                $taxMode = (string) \App\Models\Setting::where('key', 'tax_mode')->value('value');
+                $taxRate = max(0, (float) \App\Models\Setting::where('key', 'tax_rate')->value('value'));
 
                 foreach ($cartItems as $item) {
                     $bundleId  = (int) ($item['bundle_id'] ?? 0);
@@ -103,10 +105,6 @@ class OrderController extends Controller
                             throw new \Exception('Paket promo tidak ditemukan atau sudah nonaktif.');
                         }
 
-                        $taxMode = (string) \App\Models\Setting::where('key', 'tax_mode')->value('value');
-                        $taxRate = max(0, (float) \App\Models\Setting::where('key', 'tax_rate')->value('value'));
-                        $taxAmount = $taxMode === 'exclusive' ? round($grandTotal * $taxRate / 100) : 0;
-                        $grandTotal += $taxAmount;
                         if ($qtyBuy <= 0) {
                             throw new \Exception('Jumlah pembelian paket tidak valid.');
                         }
@@ -132,15 +130,26 @@ class OrderController extends Controller
 
                         $bundlePrice = (int) $bundle->bundle_price * $qtyBuy;
 
-                        foreach ($components as $comp) {
+                        $bundleDiscount = min($listTotal, max(0, $listTotal - $bundlePrice));
+                        $allocatedDiscount = 0;
+                        foreach ($components as $index => $comp) {
                             $comp['prod']->decrement('stock', $comp['qty']);
+                            $listLineTotal = (int) $comp['prod']->price * $comp['qty'];
+                            $lineDiscount = $index === array_key_last($components)
+                                ? $bundleDiscount - $allocatedDiscount
+                                : min(
+                                    $bundleDiscount - $allocatedDiscount,
+                                    (int) round($bundleDiscount * $listLineTotal / max(1, $listTotal))
+                                );
+                            $allocatedDiscount += $lineDiscount;
 
                             OrderItem::create([
                                 'order_id'   => $order->order_id ?? $order->id,
                                 'product_id' => $comp['prod']->product_id ?? $comp['prod']->id,
                                 'qty'        => $comp['qty'],
                                 'price'      => (int) $comp['prod']->price,
-                                'total'      => (int) $comp['prod']->price * $comp['qty'],
+                                'list_price' => (int) $comp['prod']->price,
+                                'total'      => $listLineTotal - $lineDiscount,
                             ]);
                         }
 
@@ -178,6 +187,7 @@ class OrderController extends Controller
                         'product_id' => $productId,
                         'qty'        => $qtyBuy,
                         'price'      => $price['unit'],
+                        'list_price' => (int) $product->price,
                         'total'      => $price['total'],
                     ]);
 
@@ -191,6 +201,10 @@ class OrderController extends Controller
                     $shippingFee = 0;
                     $order->update(['shipping_fee' => 0]);
                 }
+                $taxAmount = $taxMode === 'exclusive'
+                    ? (int) round($grandTotal * $taxRate / 100)
+                    : 0;
+                $grandTotal += $taxAmount;
                 $pointsUsed    = max(0, (int) ($data['points_used'] ?? 0));
                 $pointsDiscount = 0;
 
@@ -215,6 +229,7 @@ class OrderController extends Controller
                 $order->update([
                     'total_price'     => max(0, (int) round($grandTotal + $shippingFee - $pointsDiscount)),
                     'discount'        => $discountTotal,
+                    'tax_amount'      => $taxAmount,
                     'points_used'     => $pointsUsed,
                     'points_discount' => $pointsDiscount,
                 ]);
@@ -306,54 +321,7 @@ class OrderController extends Controller
             ]);
         }
 
-        $order->load('items.product');
-
-        $items = [];
-        foreach ($order->items as $item) {
-            $items[] = [
-                'id'       => (string) $item->product_id,
-                'price'    => (int) $item->price,
-                'quantity' => (int) $item->qty,
-                'name'     => mb_substr($item->product?->name ?? ('Produk #' . $item->product_id), 0, 49),
-            ];
-        }
-
-        $shippingFee = (int) $order->shipping_fee;
-        if ($shippingFee <= 0 && $order->courier !== 'walkin') {
-            $shippingFee = $order->courier === 'express' ? 20000 : 10000;
-        }
-        if ($shippingFee > 0) {
-            $items[] = [
-                'id'       => 'SHIPPING',
-                'price'    => $shippingFee,
-                'quantity' => 1,
-                'name'     => 'Ongkos Kirim',
-            ];
-        }
-
-        if ((int) $order->discount > 0) {
-            $items[] = [
-                'id'       => 'DISCOUNT',
-                'price'    => -((int) $order->discount),
-                'quantity' => 1,
-                'name'     => 'Diskon Promo',
-            ];
-        }
-
-        if ((int) $order->points_discount > 0) {
-            $items[] = [
-                'id'       => 'POINTS',
-                'price'    => -((int) $order->points_discount),
-                'quantity' => 1,
-                'name'     => 'Diskon Poin',
-            ];
-        }
-
-        // Pastikan total item_details persis sama dengan gross_amount
-        $itemsTotal = array_sum(array_map(fn($it) => $it['price'] * $it['quantity'], $items));
-        if ($itemsTotal !== (int) $order->total_price) {
-            $items = null;
-        }
+        $items = $this->midtransItemDetails($order);
 
         $midtransOrderId = config('midtrans.order_prefix') . '-' . $order->id;
         $appUrl      = rtrim((string) config('app.url'), '/');
@@ -470,30 +438,7 @@ class OrderController extends Controller
             ]);
         }
 
-        $order->load('items.product');
-
-        $items = [];
-        foreach ($order->items as $item) {
-            $items[] = [
-                'id'       => (string) $item->product_id,
-                'price'    => (int) $item->price,
-                'quantity' => (int) $item->qty,
-                'name'     => mb_substr($item->product?->name ?? ('Produk #' . $item->product_id), 0, 49),
-            ];
-        }
-
-        $shippingFee = (int) $order->shipping_fee;
-        if ($shippingFee <= 0 && $order->courier !== 'walkin') {
-            $shippingFee = $order->courier === 'express' ? 20000 : 10000;
-        }
-        if ($shippingFee > 0) {
-            $items[] = [
-                'id'       => 'SHIPPING',
-                'price'    => $shippingFee,
-                'quantity' => 1,
-                'name'     => 'Ongkos Kirim',
-            ];
-        }
+        $items = $this->midtransItemDetails($order);
 
         $midtransOrderId = config('midtrans.order_prefix') . '-QR-' . $order->id;
 
@@ -536,6 +481,75 @@ class OrderController extends Controller
             'qr_url'        => $result['qr_url'] ?? null,
             'expiry_minutes'=> 15,
         ], 201);
+    }
+
+    private function midtransItemDetails(Order $order): array
+    {
+        $order->loadMissing('items.product');
+        $items = [];
+        $promoDiscount = 0;
+
+        foreach ($order->items as $item) {
+            $quantity = (int) $item->qty;
+            $listPrice = (int) ($item->list_price ?? $item->price);
+            $listTotal = $listPrice * $quantity;
+            $promoDiscount += max(0, $listTotal - (int) $item->total);
+            $items[] = [
+                'id'       => (string) $item->product_id,
+                'price'    => $listPrice,
+                'quantity' => $quantity,
+                'name'     => mb_substr($item->product?->name ?? ('Produk #' . $item->product_id), 0, 49),
+            ];
+        }
+
+        if ((int) $order->shipping_fee > 0) {
+            $items[] = [
+                'id'       => 'SHIPPING',
+                'price'    => (int) $order->shipping_fee,
+                'quantity' => 1,
+                'name'     => 'Ongkos Kirim',
+            ];
+        }
+        if ($promoDiscount > 0) {
+            $items[] = [
+                'id'       => 'DISCOUNT',
+                'price'    => -$promoDiscount,
+                'quantity' => 1,
+                'name'     => 'Diskon Promo',
+            ];
+        }
+        if ((int) $order->tax_amount > 0) {
+            $items[] = [
+                'id'       => 'TAX',
+                'price'    => (int) $order->tax_amount,
+                'quantity' => 1,
+                'name'     => 'Pajak',
+            ];
+        }
+        if ((int) $order->points_discount > 0) {
+            $items[] = [
+                'id'       => 'POINTS',
+                'price'    => -((int) $order->points_discount),
+                'quantity' => 1,
+                'name'     => 'Diskon Poin',
+            ];
+        }
+
+        $detailsTotal = array_sum(array_map(
+            fn ($item) => $item['price'] * $item['quantity'],
+            $items
+        ));
+        $reconciliation = (int) $order->total_price - $detailsTotal;
+        if ($reconciliation !== 0) {
+            $items[] = [
+                'id'       => 'ORDER-ADJUSTMENT',
+                'price'    => $reconciliation,
+                'quantity' => 1,
+                'name'     => 'Penyesuaian Transaksi',
+            ];
+        }
+
+        return $items;
     }
 
     public function checkPaymentStatus(Request $request, MidtransService $midtrans)

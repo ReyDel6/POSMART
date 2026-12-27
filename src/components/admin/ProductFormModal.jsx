@@ -13,6 +13,7 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
             name: productToEdit.name || '',
             price: productToEdit.price || '',
             purchase_price: productToEdit.purchase_price || '',
+            purchase_price_is_estimated: !!productToEdit.purchase_price_is_estimated,
             category: productToEdit.category || '',
             stock: productToEdit.stock || '',
             is_promo: !!productToEdit.is_promo,
@@ -26,6 +27,7 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
             name: '',
             price: '',
             purchase_price: '',
+            purchase_price_is_estimated: false,
             category: '',
             stock: '',
             is_promo: false,
@@ -40,7 +42,9 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
     const [error, setError] = useState('');
     const [previewUrl, setPreviewUrl] = useState(() => {
         const img = productToEdit?.image || '';
-        return img ? (img.startsWith('http') ? img : `/product/${img}`) : '';
+        return img
+            ? (img.startsWith('http') || img.startsWith('/') ? img : `/product/${img}`)
+            : '';
     });
     const [categoryOptions, setCategoryOptions] = useState(() => productToEdit?.category ? [productToEdit.category] : []);
     const [isCustomCategory, setIsCustomCategory] = useState(false);
@@ -71,7 +75,9 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
         if (name === 'image') {
-            setPreviewUrl(value ? (value.startsWith('http') ? value : `/product/${value}`) : '');
+            setPreviewUrl(value
+                ? (value.startsWith('http') || value.startsWith('/') ? value : `/product/${value}`)
+                : '');
         }
     };
 
@@ -97,9 +103,11 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
             });
 
             if (response.data && response.data.status === 'success') {
-                const uploadedFileName = response.data.image_name;
-                setFormData(prev => ({ ...prev, image: uploadedFileName }));
-                setPreviewUrl(`/product/${uploadedFileName}`);
+                const uploadedImage = response.data.image_url || response.data.image_name;
+                setFormData(prev => ({ ...prev, image: uploadedImage }));
+                setPreviewUrl(uploadedImage.startsWith('http') || uploadedImage.startsWith('/')
+                    ? uploadedImage
+                    : `/product/${uploadedImage}`);
             } else {
                 setError(response.data?.message || "Gagal mengunggah gambar.");
             }
@@ -137,7 +145,7 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
             });
 
             if (response.data && response.data.status === 'success') {
-                const uploadedFileName = response.data.image_name;
+                const uploadedFileName = response.data.image_url || response.data.image_name;
                 setFormData(prev => ({
                     ...prev,
                     gallery: [...(Array.isArray(prev.gallery) ? prev.gallery : []), uploadedFileName].slice(0, 8),
@@ -267,6 +275,16 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
                         <div>
                             <label htmlFor="purchase_price" className="block text-sm font-semibold text-slate-700 mb-1">Harga Modal (Rp)</label>
                             <input type="number" id="purchase_price" name="purchase_price" value={formData.purchase_price} onChange={handleInputChange} className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" placeholder="Opsional" min="0" />
+                            {productToEdit?.purchase_price_is_estimated && (
+                                <label className="mt-2 flex items-center gap-2 text-xs font-medium text-amber-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.purchase_price_is_estimated}
+                                        onChange={(event) => setFormData(prev => ({ ...prev, purchase_price_is_estimated: event.target.checked }))}
+                                    />
+                                    Nilai harga beli masih estimasi
+                                </label>
+                            )}
                         </div>
                         <div>
                             <label htmlFor="stock" className="block text-sm font-semibold text-slate-700 mb-1">Stok</label>
@@ -412,7 +430,7 @@ export default function ProductFormModal({ isOpen, onClose, onSave, productToEdi
                             {formData.gallery.map((img, index) => (
                                 <div key={index} className="relative group rounded-xl overflow-hidden border border-slate-200 aspect-square">
                                     <img
-                                        src={`/product/${img}`}
+                                        src={img.startsWith('http') || img.startsWith('/') ? img : `/product/${img}`}
                                         alt={`Galeri ${index + 1}`}
                                         className="w-full h-full object-cover"
                                         onError={(e) => { e.target.onerror = null; e.target.src = 'https://placehold.co/150x150?text=No+Image'; }}

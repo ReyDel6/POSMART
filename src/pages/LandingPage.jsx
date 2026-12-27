@@ -1,10 +1,10 @@
 // File: src/pages/LandingPage.jsx
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShoppingBag, Truck, Shield, Star, ArrowRight,
   MapPin, Clock, Coins, Zap, Package, ChevronRight,
-  BadgeCheck, Smartphone, QrCode,
+  BadgeCheck,
 } from 'lucide-react';
 import api from '../utils/api';
 

@@ -7,11 +7,7 @@ const api = axios.create({
     headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-    },
-    validateStatus: function (status) {
-        return status >= 200 && status < 600; // Terima semua status code sebagai "Response", bukan "Error"
     }
-
 });
 
 export const getAuthToken = () =>
@@ -22,6 +18,18 @@ export const clearAuthStorage = () => {
     localStorage.removeItem('user_profile');
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('user_profile');
+};
+
+export const revokeAuthToken = async () => {
+    try {
+        if (getAuthToken()) {
+            await api.post('/user/logout.php');
+        }
+    } catch (error) {
+        console.error('Gagal mencabut token sesi di server:', error);
+    } finally {
+        clearAuthStorage();
+    }
 };
 
 // Interceptor Request: DIJALANKAN SETIAP KALI REACT MENEMBAK API
@@ -56,19 +64,9 @@ export const setAuthTokenHeader = (token) => {
 // Interceptor Response 
 api.interceptors.response.use(
     (response) => {
-        // validateStatus menerima semua status < 600 sebagai "response",
-        // jadi 401 yang lolos di sini memang perlu ditangani sebagai token tidak valid.
-        if (response.status === 401) {
-            clearAuthStorage();
-
-            if (window.location.pathname !== '/login') {
-                window.location.href = '/login';
-            }
-        }
         return response;
     },
     (error) => {
-        // Jalur ini hanya untuk kegagalan jaringan/timeout (bukan status HTTP).
         if (error.response && error.response.status === 401) {
             clearAuthStorage();
 

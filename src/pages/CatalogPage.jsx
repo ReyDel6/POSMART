@@ -24,7 +24,6 @@ import {
     Star,
     X,
     History,
-    Zap,
     Truck,
     ShieldCheck,
     CupSoda,
@@ -90,7 +89,7 @@ export default function CatalogPage() {
                 if (response.data && response.data.status === 'success') {
                     setCategories(['All', ...response.data.data]);
                 }
-            } catch (err) {
+            } catch {
                 setCategories(['All', 'Food', 'Beverage', 'Personal Care']);
             } finally {
                 setLoadingCategories(false);
@@ -197,13 +196,13 @@ export default function CatalogPage() {
     }, [searchParams, setSearchParams]);
 
     // ===== Bantuan pencarian (M5) =====
-    const recentSearches = useMemo(() => {
+    const recentSearches = (() => {
         try {
             return JSON.parse(localStorage.getItem('recent_searches') || '[]');
-        } catch (e) {
+        } catch {
             return [];
         }
-    }, [currentSearch]);
+    })();
 
     const hotKeywords = recentSearches.length > 0
         ? recentSearches
@@ -217,7 +216,9 @@ export default function CatalogPage() {
                 .filter(x => x.toLowerCase() !== q.toLowerCase());
             list.unshift(q);
             localStorage.setItem('recent_searches', JSON.stringify(list.slice(0, 6)));
-        } catch (e) { }
+        } catch (error) {
+            console.warn('Gagal menyimpan pencarian terakhir:', error);
+        }
         const newParams = new URLSearchParams(searchParams);
         newParams.set('page', '1');
         newParams.delete('category');

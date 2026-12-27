@@ -1,16 +1,16 @@
 //File: src/components/Header.jsx
 import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, LogIn, LogOut, Menu, Search, ShoppingCart, User, X, Clock, TrendingUp, ArrowRight, Check, Trash2, ShoppingBag, Store, ShieldCheck, Monitor } from "lucide-react";
+import { ChevronDown, LogIn, LogOut, Menu, Search, ShoppingCart, User, X, Clock, TrendingUp, ArrowRight, Check, Trash2, Store, ShieldCheck, Monitor } from "lucide-react";
 import { useCartContext } from "../context/CartContext";
-import api, { getAuthToken } from "../utils/api";
+import api, { getAuthToken, revokeAuthToken } from "../utils/api";
 
 const RECENT_KEY = 'recent_searches';
 
 const readRecent = () => {
     try {
         return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    } catch (e) {
+    } catch {
         return [];
     }
 };
@@ -123,9 +123,8 @@ export default function Header() {
         return { name: "guest", avatar: "" }
     })();
 
-    const handleLogout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user_profile');
+    const handleLogout = async () => {
+        await revokeAuthToken();
         setIsLoggedIn(false);
         setShowDropDown(false);
         window.location.href = '/';
@@ -165,7 +164,7 @@ export default function Header() {
 
                 {/* SEARCH BAR */}
                 <div className="hidden md:flex flex-1 max-w-md relative">
-                    <SearchBox {...searchBoxProps} mobile={false} />
+                    <SearchBox {...searchBoxProps} />
                 </div>
                 {/*action & authentication interface*/}
                 <div className="flex items-center gap-3 relative">
@@ -293,14 +292,14 @@ export default function Header() {
             {/* search mobile (dropdown menu) */}
             {mobileSearchOpen && (
                 <div className="sm:hidden max-w-7xl mx-auto mt-3 relative">
-                    <SearchBox {...searchBoxProps} mobile={true} />
+                    <SearchBox {...searchBoxProps} />
                 </div>
             )}
         </header>
     )
 }
 
-function SearchBox({ value, onChange, suggestions, sugLoading, searchFocused, setSearchFocused, recentSearches, onCommit, removeRecent, onClear, mobile }) {
+function SearchBox({ value, onChange, suggestions, sugLoading, searchFocused, setSearchFocused, recentSearches, onCommit, removeRecent, onClear }) {
     const hasValue = value.trim() !== '';
     const open = searchFocused;
     const showRecent = open && !hasValue;

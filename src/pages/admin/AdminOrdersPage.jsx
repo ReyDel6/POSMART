@@ -1,5 +1,5 @@
 // File: src/pages/admin/AdminOrdersPage.jsx
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import api from '../../utils/api';
 import { Search, RefreshCcw, AlertTriangle, Eye, X, ChevronLeft, ChevronRight, Printer, MessageCircle, Wallet } from 'lucide-react';
 
@@ -183,11 +183,10 @@ export default function AdminOrdersPage() {
                                     <td className="py-3.5 px-4">
                                         {(() => {
                                             const ps = order.payment_status || 'pending';
-                                            let cls = 'bg-slate-100 text-slate-600 border-slate-200';
                                             let label = 'Tunai / WA';
-                                            if (ps === 'paid') { cls = 'bg-emerald-100 text-emerald-700 border-emerald-200'; label = 'Lunas'; }
-                                            if (ps === 'pending') { cls = 'bg-amber-100 text-amber-700 border-amber-200'; label = 'Menunggu'; }
-                                            if (['expire', 'cancel', 'deny'].includes(ps)) { cls = 'bg-rose-100 text-rose-700 border-rose-200'; label = ps === 'cancel' ? 'Batal' : ps === 'expire' ? 'Kedaluwarsa' : 'Ditolak'; }
+                                            if (ps === 'paid') label = 'Lunas';
+                                            if (ps === 'pending') label = 'Menunggu';
+                                            if (['expire', 'cancel', 'deny'].includes(ps)) label = ps === 'cancel' ? 'Batal' : ps === 'expire' ? 'Kedaluwarsa' : 'Ditolak';
                                             return (
                                                 <div className="flex flex-col items-start gap-1.5">
                                                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border`}>

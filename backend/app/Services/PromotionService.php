@@ -199,7 +199,9 @@ class PromotionService
             $items[] = [
                 'product_id' => (int) $prod->id,
                 'name'       => $prod->name,
-                'image'      => '/product/' . $prod->image,
+                'image'      => str_starts_with((string) $prod->image, 'http') || str_starts_with((string) $prod->image, '/')
+                    ? $prod->image
+                    : '/product/' . $prod->image,
                 'price'      => (int) $prod->price,
                 'qty'        => $qty,
             ];

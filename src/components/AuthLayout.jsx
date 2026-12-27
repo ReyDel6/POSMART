@@ -1,5 +1,5 @@
 // File: src/components/AuthLayout.jsx
-import { Store, ArrowLeft, Truck, Leaf, RotateCcw, HandCoins } from 'lucide-react';
+import { ArrowLeft, Truck, Leaf, RotateCcw, HandCoins } from 'lucide-react';
 
 const FEATURES = [
     { icon: Truck, label: 'Delivery Kilat', desc: 'Antar langsung ke rumah' },

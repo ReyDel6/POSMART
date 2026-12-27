@@ -28,6 +28,7 @@ class Order extends Model
         'discount',
         'points_used',
         'points_discount',
+        'tax_amount',
         'total_price',
         'status',
         'midtrans_order_id',
@@ -52,6 +53,7 @@ class Order extends Model
             'discount'          => 'integer',
             'points_used'       => 'integer',
             'points_discount'   => 'integer',
+            'tax_amount'        => 'integer',
             'paid_at'           => 'datetime',
             'pickup_at'         => 'datetime',
             'pickup_deadline'   => 'datetime',
@@ -65,25 +67,24 @@ class Order extends Model
      */
     public function releaseItemsStock(): bool
     {
-        if ($this->stock_released_at !== null) {
-            return false;
-        }
-
-        if ($this->payment_status === 'paid') {
-            return false;
-        }
-
-        $this->loadMissing('items');
-
-        foreach ($this->items as $item) {
-            if ($item->product_id > 0 && $item->qty > 0) {
-                Product::where('product_id', $item->product_id)->increment('stock', $item->qty);
+        return \Illuminate\Support\Facades\DB::transaction(function () {
+            $order = self::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            if ($order->stock_released_at !== null || $order->payment_status === 'paid') {
+                return false;
             }
-        }
 
-        $this->update(['stock_released_at' => now()]);
+            $order->load('items');
+            foreach ($order->items as $item) {
+                if ($item->product_id > 0 && $item->qty > 0) {
+                    Product::where('product_id', $item->product_id)->increment('stock', $item->qty);
+                }
+            }
 
-        return true;
+            $order->update(['stock_released_at' => now()]);
+            $this->setAttribute('stock_released_at', $order->stock_released_at);
+
+            return true;
+        });
     }
 
     public function user()

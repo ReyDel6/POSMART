@@ -34,3 +34,11 @@ screenshots/
 PRD.md
 addcashier.ps1
 patch.cjs
+
+# safety ignore
+.env.*
+!.env.example
+app/config.php
+node_modules/
+vendor/
+.next/
